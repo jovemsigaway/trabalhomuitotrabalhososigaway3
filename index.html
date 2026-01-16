@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Dashboard - Sistema de Telemetria</title>
+    <link rel="stylesheet" href="/static/css/theme.css">
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            margin: 0;
+        }
+        
+        .dashboard-container {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+        
+        .dashboard-header {
+            text-align: center;
+            margin-bottom: 40px;
+            color: white;
+        }
+        
+        .dashboard-header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+        }
+        
+        .nav-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin: 40px 0;
+        }
+        
+        .nav-card {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            text-decoration: none;
+            color: #333;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+        
+        .nav-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+            text-decoration: none;
+        }
+        
+        .nav-icon {
+            font-size: 48px;
+            margin-bottom: 15px;
+        }
+        
+        .nav-card h3 {
+            margin: 0 0 10px 0;
+            color: var(--primary-color);
+        }
+        
+        .nav-card p {
+            color: #666;
+            font-size: 14px;
+            margin: 0;
+        }
+        
+        .logout-btn {
+            display: block;
+            text-align: center;
+            margin-top: 30px;
+            padding: 12px 30px;
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 6px;
+            text-decoration: none;
+            transition: all 0.3s ease;
+        }
+        
+        .logout-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+            text-decoration: none;
+            color: white;
+        }
+        
+        .user-info {
+            text-align: center;
+            color: white;
+            margin-bottom: 20px;
+            opacity: 0.9;
+        }
+        
+        .role-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.8em;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+        
+        .role-owner {
+            background-color: #dc3545;
+            color: white;
+        }
+        
+        .role-admin {
+            background-color: #ffc107;
+            color: #212529;
+        }
+        
+        .role-spectator {
+            background-color: #17a2b8;
+            color: white;
+        }
+        
+        .system-info {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 30px;
+            text-align: center;
+            color: white;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="dashboard-container">
+        <div class="dashboard-header">
+            <h1>🚗 Sistema de Telemetria</h1>
+            <p>Monitoramento de Ocorrências Viárias</p>
+        </div>
+
+        <div class="user-info">
+            <p id="welcome-message">Bem-vindo ao sistema de gerenciamento de ocorrências</p>
+            <p id="user-display" style="background: rgba(255,255,255,0.1); padding: 8px 15px; border-radius: 4px; display: inline-block; margin-top: 10px;">
+                <span id="user-name">Carregando...</span>
+                <span id="user-role" class="role-badge">Carregando...</span>
+            </p>
+        </div>
+
+        <div class="nav-grid">
+            <a href="/mapa" class="nav-card">
+                <div class="nav-icon">🗺️</div>
+                <h3>Mapa Interativo</h3>
+                <p>Visualize e registre ocorrências no mapa com geolocalização automática</p>
+            </a>
+
+            <a href="/lista" class="nav-card">
+                <div class="nav-icon">📋</div>
+                <h3>Ocorrências</h3>
+                <p>Gerencie todas as ocorrências registradas com endereços detalhados</p>
+            </a>
+
+            <a href="/logs" class="nav-card">
+                <div class="nav-icon">📊</div>
+                <h3>Logs do Sistema</h3>
+                <p>Visualize registros de atividades e acesso</p>
+            </a>
+
+            <a href="/chat" class="nav-card" id="chat-card" style="display: none;">
+                <div class="nav-icon">💬</div>
+                <h3>Chat Administrativo</h3>
+                <p>Comunicação entre administradores e proprietários</p>
+            </a>
+        </div>
+
+        <div class="system-info">
+            <p>📡 <strong>Sistema de Telemetria v2.0</strong> | 👥 Usuários: <span id="user-count">4</span> | 📍 Ocorrências: <span id="ocorrencia-count">0</span></p>
+        </div>
+
+        <a href="/logout" class="logout-btn">
+            🔒 Encerrar Sessão
+        </a>
+    </div>
+
+    <script>
+        // Carregar informações do usuário
+        document.addEventListener('DOMContentLoaded', function() {
+            fetch('/user_info', { credentials: 'include' })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.name) {
+                        document.getElementById('welcome-message').textContent = `Bem-vindo, ${data.name}!`;
+                        document.getElementById('user-name').textContent = data.name;
+                        
+                        const roleElement = document.getElementById('user-role');
+                        roleElement.textContent = data.role;
+                        roleElement.className = 'role-badge';
+                        
+                        if (data.role === 'owner') {
+                            roleElement.classList.add('role-owner');
+                        } else if (data.role === 'admin') {
+                            roleElement.classList.add('role-admin');
+                        } else if (data.role === 'spectator') {
+                            roleElement.classList.add('role-spectator');
+                        }
+                        
+                        // Mostrar card do chat apenas para admin e owner
+                        if (data.role === 'admin' || data.role === 'owner') {
+                            document.getElementById('chat-card').style.display = 'flex';
+                        }
+                    }
+                })
+                .catch(error => {
+                    console.error('Erro ao carregar usuário:', error);
+                });
+            
+            // Carregar contagem de ocorrências
+            fetch('/ocorrencias', { credentials: 'include' })
+                .then(res => res.json())
+                .then(data => {
+                    if (data && !data.error) {
+                        document.getElementById('ocorrencia-count').textContent = data.length;
+                    }
+                })
+                .catch(error => {
+                    console.error('Erro ao carregar ocorrências:', error);
+                });
+        });
+    </script>
+</body>
+
+</html>

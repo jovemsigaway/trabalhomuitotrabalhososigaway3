@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Chat Administrativo - Sistema de Telemetria</title>
+    <link rel="stylesheet" href="/static/css/theme.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.5.0/socket.io.js"></script>
+    <style>
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f7fa;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden; /* Impede rolagem do body inteiro */
+        }
+        
+        .chat-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px 20px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0; /* Mantém o header fixo */
+            z-index: 100;
+        }
+        
+        .chat-container {
+            flex: 1;
+            display: flex;
+            max-width: 1200px;
+            margin: 0 auto;
+            width: 100%;
+            height: calc(100vh - 70px); /* Altura total menos header */
+            overflow: hidden; /* Impede rolagem do container principal */
+        }
+        
+        .chat-sidebar {
+            width: 300px;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0; /* Não encolhe */
+            overflow-y: auto; /* Adiciona rolagem apenas na sidebar se necessário */
+            max-height: calc(100vh - 110px); /* Altura máxima considerando header e padding */
+        }
+        
+        .chat-main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+            margin-left: 20px; /* Espaço entre sidebar e chat */
+            max-height: calc(100vh - 110px); /* Altura máxima */
+        }
+        
+        .messages-container {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto; /* Chat rolável */
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        
+        .message {
+            max-width: 70%;
+            padding: 15px;
+            border-radius: 15px;
+            position: relative;
+            animation: fadeIn 0.3s ease;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .message-sent {
+            align-self: flex-end;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-bottom-right-radius: 5px;
+        }
+        
+        .message-received {
+            align-self: flex-start;
+            background: #f0f2f5;
+            color: #333;
+            border-bottom-left-radius: 5px;
+        }
+        
+        .message-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            font-size: 0.85em;
+        }
+        
+        .message-user {
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .message-time {
+            opacity: 0.8;
+            font-size: 0.8em;
+        }
+        
+        .message-content {
+            line-height: 1.5;
+            word-wrap: break-word;
+        }
+        
+        .input-container {
+            padding: 20px;
+            border-top: 1px solid #e9ecef;
+            background: #f8f9fa;
+            display: flex;
+            gap: 10px;
+            flex-shrink: 0; /* Mantém o input fixo na parte inferior */
+        }
+        
+        .input-container textarea {
+            flex: 1;
+            padding: 12px 15px;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            resize: none;
+            font-family: inherit;
+            font-size: 14px;
+            transition: border-color 0.3s;
+            min-height: 60px;
+            max-height: 120px;
+        }
+        
+        .input-container textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        .send-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 0 25px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        
+        .send-btn:hover {
+            transform: translateY(-2px);
+        }
+        
+        .send-btn:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        
+        .user-avatar {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            color: white;
+            font-weight: bold;
+        }
+        
+        .user-details h3 {
+            margin: 0 0 5px 0;
+            color: #333;
+        }
+        
+        .user-role {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 0.8em;
+            font-weight: bold;
+        }
+        
+        .role-owner {
+            background: #dc3545;
+            color: white;
+        }
+        
+        .role-admin {
+            background: #ffc107;
+            color: #212529;
+        }
+        
+        .role-spectator {
+            background: #6c757d;
+            color: white;
+        }
+        
+        .online-users {
+            flex: 1;
+            margin-top: 20px;
+        }
+        
+        .online-users h4 {
+            margin: 0 0 15px 0;
+            color: #666;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .user-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        
+        .user-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px;
+            border-radius: 8px;
+            transition: background 0.3s;
+        }
+        
+        .user-item:hover {
+            background: #f8f9fa;
+        }
+        
+        .user-status {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #28a745;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+        
+        .user-item.offline .user-status {
+            background: #6c757d;
+            animation: none;
+        }
+        
+        .empty-chat {
+            text-align: center;
+            padding: 60px 20px;
+            color: #666;
+        }
+        
+        .empty-chat-icon {
+            font-size: 60px;
+            margin-bottom: 20px;
+            opacity: 0.5;
+        }
+        
+        .btn-voltar {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            padding: 8px 15px;
+            border-radius: 6px;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            transition: all 0.3s;
+        }
+        
+        .btn-voltar:hover {
+            background: rgba(255, 255, 255, 0.3);
+            text-decoration: none;
+            color: white;
+        }
+        
+        .chat-actions {
+            margin-top: 20px;
+            display: flex;
+            gap: 10px;
+        }
+        
+        .btn-chat-action {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 6px;
+            background: #f8f9fa;
+            color: #666;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        
+        .btn-chat-action:hover {
+            background: #e9ecef;
+            color: #333;
+        }
+        
+        .btn-chat-action.clear {
+            background: #fff3cd;
+            color: #856404;
+        }
+        
+        .btn-chat-action.clear:hover {
+            background: #ffeaa7;
+        }
+        
+        .typing-indicator {
+            padding: 0 20px;
+            font-style: italic;
+            color: #666;
+            font-size: 0.9em;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0; /* Mantém fixo */
+        }
+        
+        .notification-badge {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            background: #dc3545;
+            color: white;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.7em;
+            font-weight: bold;
+        }
+        
+        .dot-typing {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #666;
+            animation: dotTyping 1.5s infinite;
+            margin: 0 2px;
+        }
+        
+        .dot-typing:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+        
+        .dot-typing:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+        
+        @keyframes dotTyping {
+            0%, 60%, 100% { transform: translateY(0); }
+            30% { transform: translateY(-5px); }
+        }
+        
+        .read-receipt {
+            font-size: 0.7em;
+            color: #6c757d;
+            margin-top: 5px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .message-read {
+            font-size: 0.7em;
+            color: #28a745;
+            margin-top: 5px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .access-denied-message {
+            text-align: center;
+            padding: 40px 20px;
+            background: #fff3cd;
+            border-radius: 8px;
+            border: 1px solid #ffeaa7;
+            margin: 20px 0;
+        }
+        
+        .access-denied-message h3 {
+            color: #856404;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="chat-header">
+        <div style="display: flex; align-items: center; gap: 15px;">
+            <h1 style="margin: 0; display: flex; align-items: center; gap: 10px;">
+                💬 Chat Administrativo
+                <span id="connection-status" style="font-size: 12px; padding: 4px 8px; background: rgba(255,255,255,0.2); border-radius: 12px;">
+                    🔵 Conectando...
+                </span>
+            </h1>
+            <div id="online-count" style="background: rgba(255,255,255,0.2); padding: 4px 10px; border-radius: 20px; font-size: 0.9em;">
+                <span id="online-count-number">1</span> online
+            </div>
+        </div>
+        <a href="/index" class="btn-voltar">← Voltar ao Dashboard</a>
+    </div>
+    
+    <div class="chat-container">
+        <div class="chat-sidebar">
+            <div class="user-info" id="current-user-info">
+                <div class="user-avatar" id="user-avatar">?</div>
+                <div class="user-details">
+                    <h3 id="user-name">Carregando...</h3>
+                    <span id="user-role" class="user-role role-spectator">Carregando...</span>
+                </div>
+            </div>
+            
+            <div class="online-users">
+                <h4>🟢 Usuários Online</h4>
+                <div class="user-list" id="user-list">
+                    <div class="user-item">
+                        <div class="user-status"></div>
+                        <div>
+                            <strong>Você</strong><br>
+                            <small id="your-role">Carregando...</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="chat-actions">
+                <button class="btn-chat-action" onclick="atualizarChat()">
+                    🔄 Atualizar
+                </button>
+                <button class="btn-chat-action clear" onclick="limparChat()" id="clear-btn">
+                    🗑️ Limpar Chat
+                </button>
+            </div>
+            
+            <div style="margin-top: auto; padding-top: 20px; border-top: 1px solid #e9ecef; font-size: 0.8em; color: #666;">
+                <p>💬 <strong>Chat do Sistema</strong></p>
+                <p id="chat-description">Todos os usuários podem visualizar as mensagens.</p>
+                <p style="margin-top: 10px; color: #999; font-size: 0.9em;">
+                    ⚡ <strong>WebSocket Ativo</strong> - Mensagens em tempo real
+                </p>
+            </div>
+        </div>
+        
+        <div class="chat-main">
+            <div id="messages" class="messages-container">
+                <div id="empty-chat" class="empty-chat">
+                    <div class="empty-chat-icon">💬</div>
+                    <h3>Nenhuma mensagem ainda</h3>
+                    <p>Seja o primeiro a enviar uma mensagem!</p>
+                </div>
+                <div id="access-denied-message" class="access-denied-message" style="display: none;">
+                    <div style="font-size: 48px; margin-bottom: 15px;">⛔</div>
+                    <h3>Acesso Restrito</h3>
+                    <p>Esta área é reservada apenas para administradores.</p>
+                    <p>Seu cargo atual não possui permissão para acessar o chat administrativo.</p>
+                    <button onclick="window.location.href='/index'" class="btn" style="margin-top: 15px;">
+                        ← Voltar ao Dashboard
+                    </button>
+                </div>
+            </div>
+            
+            <div id="typing" class="typing-indicator" style="display: none;">
+                <span id="typing-user"></span> está digitando
+                <div class="dot-typing"></div>
+                <div class="dot-typing"></div>
+                <div class="dot-typing"></div>
+            </div>
+            
+            <div class="input-container">
+                <textarea id="messageInput" placeholder="Digite sua mensagem aqui... (Pressione Enter para enviar, Shift+Enter para nova linha)" rows="1"></textarea>
+                <button id="sendBtn" class="send-btn">Enviar</button>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+    let socket;
+    let userName = '';
+    let userRole = '';
+    let userId = '';
+    let onlineUsers = new Map();
+    let typingTimeout;
+    
+    document.addEventListener('DOMContentLoaded', function() {
+        fetch('/user_info', { credentials: 'include' })
+            .then(res => {
+                if (res.status === 401) {
+                    window.location.href = '/login';
+                    throw new Error('Não autenticado');
+                }
+                return res.json();
+            })
+            .then(data => {
+                if (data.role) {
+                    userRole = data.role;
+                    userName = data.name || data.username;
+                    userId = data.username;
+                    
+                    document.getElementById('user-name').textContent = userName;
+                    document.getElementById('your-role').textContent = userRole;
+                    
+                    const roleElement = document.getElementById('user-role');
+                    roleElement.textContent = userRole;
+                    
+                    if (userRole === 'owner') {
+                        roleElement.className = 'user-role role-owner';
+                        document.getElementById('chat-description').textContent = 'Proprietários têm acesso completo ao chat.';
+                    } else if (userRole === 'admin') {
+                        roleElement.className = 'user-role role-admin';
+                        document.getElementById('chat-description').textContent = 'Administradores podem enviar mensagens.';
+                        if(document.getElementById('clear-btn')) document.getElementById('clear-btn').style.display = 'none';
+                    } else {
+                        roleElement.className = 'user-role role-spectator';
+                        document.getElementById('chat-description').textContent = 'Visualizadores podem apenas ler mensagens.';
+                        
+                        if(document.getElementById('clear-btn')) document.getElementById('clear-btn').style.display = 'none';
+                        
+                        const messageInput = document.getElementById('messageInput');
+                        const sendBtn = document.getElementById('sendBtn');
+                        if (messageInput) {
+                            messageInput.disabled = true;
+                            messageInput.placeholder = 'Somente administradores podem enviar mensagens';
+                        }
+                        if (sendBtn) sendBtn.disabled = true;
+                    }
+                    
+                    const avatar = document.getElementById('user-avatar');
+                    const initials = userName.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2);
+                    avatar.textContent = initials || '?';
+                    
+                    connectWebSocket();
+                    carregarMensagens();
+                }
+            })
+            .catch(error => {
+                console.error('Erro ao carregar usuário:', error);
+                if (error.message === 'Não autenticado') {
+                    window.location.href = '/login';
+                }
+            });
+        
+        const messageInput = document.getElementById('messageInput');
+        const sendBtn = document.getElementById('sendBtn');
+        
+        if (messageInput) {
+            messageInput.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    enviarMensagem();
+                }
+                if (messageInput.value.trim()) {
+                    clearTimeout(typingTimeout);
+                    if (socket) socket.emit('digitando');
+                    typingTimeout = setTimeout(() => {}, 2000);
+                }
+            });
+            messageInput.addEventListener('input', function() {
+                this.style.height = 'auto';
+                this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+            });
+        }
+        
+        if (sendBtn) {
+            sendBtn.addEventListener('click', enviarMensagem);
+        }
+    });
+    
+    function connectWebSocket() {
+        socket = io();
+        socket.on('connect', () => {
+            document.getElementById('connection-status').innerHTML = '🟢 Conectado';
+            document.getElementById('connection-status').style.background = 'rgba(40, 167, 69, 0.3)';
+        });
+        socket.on('disconnect', () => {
+            document.getElementById('connection-status').innerHTML = '🔴 Desconectado';
+        });
+        socket.on('nova_mensagem', msg => { adicionarMensagem(msg); });
+        socket.on('chat_limpo', () => {
+            document.getElementById('messages').innerHTML = '';
+            document.getElementById('empty-chat').style.display = 'block';
+        });
+        socket.on('usuario_online', adicionarUsuarioOnline);
+        socket.on('usuario_offline', data => removerUsuarioOnline(data.usuario));
+        socket.on('usuarios_online', data => {
+            onlineUsers.clear();
+            data.usuarios.forEach(u => onlineUsers.set(u.usuario, u));
+            atualizarListaUsuariosOnline();
+        });
+        socket.on('usuario_digitando', data => mostrarIndicadorDigitando(data.nome));
+    }
+
+    function carregarMensagens() {
+        let url = '/chat/mensagens';
+        
+        if (userRole === 'spectator') {
+            url = '/chat/mensagens/visualizar';
+        }
+        
+        fetch(url, { credentials: 'include' })
+            .then(res => {
+                if (res.status === 401) window.location.href = '/login';
+                if (res.status === 403) throw new Error('Acesso negado');
+                return res.json();
+            })
+            .then(mensagens => {
+                if (mensagens && mensagens.length > 0) {
+                    document.getElementById('empty-chat').style.display = 'none';
+                    if(document.getElementById('access-denied-message')) 
+                        document.getElementById('access-denied-message').style.display = 'none';
+                    
+                    mensagens.forEach(mensagem => adicionarMensagem(mensagem, false));
+                    const messagesDiv = document.getElementById('messages');
+                    messagesDiv.scrollTop = messagesDiv.scrollHeight;
+                }
+            })
+            .catch(error => {
+                console.error('Erro ao carregar mensagens:', error);
+            });
+    }
+    
+    function adicionarMensagem(mensagem, scroll = true) {
+        const container = document.getElementById('messages');
+        document.getElementById('empty-chat').style.display = 'none';
+        
+        const messageDiv = document.createElement('div');
+        const isOwnMessage = mensagem.usuario === userId;
+        
+        messageDiv.className = `message ${isOwnMessage ? 'message-sent' : 'message-received'}`;
+        
+        let roleEmoji = '👤';
+        if (mensagem.role === 'owner') roleEmoji = '👑';
+        else if (mensagem.role === 'admin') roleEmoji = '🛡️';
+        else if (mensagem.role === 'spectator') roleEmoji = '👀';
+
+        messageDiv.innerHTML = `
+            <div class="message-header">
+                <div class="message-user">
+                    <span>${mensagem.nome || mensagem.usuario}</span>
+                    <span style="font-size: 0.7em;">${roleEmoji}</span>
+                </div>
+                <div class="message-time">${mensagem.hora}</div>
+            </div>
+            <div class="message-content">${mensagem.mensagem}</div>
+        `;
+        
+        container.appendChild(messageDiv);
+        if (scroll) messageDiv.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function enviarMensagem() {
+        const input = document.getElementById('messageInput');
+        const msg = input.value.trim();
+        if (!msg) return;
+
+        fetch('/chat/enviar', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ mensagem: msg })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.ok) input.value = '';
+            else alert('Erro: ' + data.error);
+        });
+    }
+    
+    function adicionarUsuarioOnline(u) { 
+        onlineUsers.set(u.usuario, u); 
+        atualizarListaUsuariosOnline(); 
+    }
+    
+    function removerUsuarioOnline(u) { 
+        onlineUsers.delete(u); 
+        atualizarListaUsuariosOnline(); 
+    }
+    
+    function atualizarListaUsuariosOnline() {
+        const list = document.getElementById('user-list');
+        list.innerHTML = '';
+        
+        // Adicionar usuário atual primeiro
+        const userDiv = document.createElement('div');
+        userDiv.className = 'user-item';
+        userDiv.innerHTML = `
+            <div class="user-status"></div>
+            <div>
+                <strong>Você</strong><br>
+                <small>${userRole}</small>
+            </div>
+        `;
+        list.appendChild(userDiv);
+        
+        // Adicionar outros usuários online
+        onlineUsers.forEach(u => {
+            if (u.usuario !== userId) {
+                const div = document.createElement('div');
+                div.className = 'user-item';
+                div.innerHTML = `
+                    <div class="user-status"></div>
+                    <div>
+                        <strong>${u.nome || u.usuario}</strong><br>
+                        <small>${u.role}</small>
+                    </div>
+                `;
+                list.appendChild(div);
+            }
+        });
+        document.getElementById('online-count-number').textContent = onlineUsers.size + 1;
+    }
+    
+    function mostrarIndicadorDigitando(nome) {
+        const ind = document.getElementById('typing');
+        if(ind) {
+            document.getElementById('typing-user').textContent = nome;
+            ind.style.display = 'flex';
+            clearTimeout(typingTimeout);
+            typingTimeout = setTimeout(() => ind.style.display = 'none', 3000);
+        }
+    }
+    
+    function limparChat() {
+        if (userRole !== 'owner') {
+            alert('❌ Apenas proprietários podem limpar o chat.');
+            return;
+        }
+        
+        if (!confirm('Tem certeza que deseja limpar todo o histórico do chat?')) {
+            return;
+        }
+        
+        fetch('/chat/limpar', { method: 'POST', credentials: 'include' })
+            .then(res => res.json())
+            .then(data => {
+                if (data.ok) {
+                    alert('✅ Chat limpo com sucesso!');
+                    document.getElementById('messages').innerHTML = '';
+                    document.getElementById('empty-chat').style.display = 'block';
+                } else {
+                    alert('❌ Erro ao limpar chat');
+                }
+            });
+    }
+    
+    function atualizarChat() {
+        // CORREÇÃO: Remove todas as mensagens antes de carregar novas
+        const container = document.getElementById('messages');
+        const messages = container.querySelectorAll('.message');
+        messages.forEach(msg => msg.remove());
+        
+        // Mostra o indicador de chat vazio temporariamente
+        document.getElementById('empty-chat').style.display = 'block';
+        
+        // Agora carrega as mensagens novamente
+        carregarMensagens();
+    }
+    </script>
+</body>
+</html>

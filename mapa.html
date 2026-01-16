@@ -1,0 +1,380 @@
+<!-- mapa.html -->
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Central de Mapa</title>
+    <link rel="stylesheet" href="/static/css/theme.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        html,
+        body {
+            height: 100%;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        header {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+        
+        .main-wrapper {
+            display: flex;
+            flex: 1;
+            height: 100%;
+        }
+        
+        #map {
+            flex-grow: 1;
+            height: 100%;
+            z-index: 1;
+        }
+        
+        .sidebar {
+            width: 400px;
+            background: #fff;
+            padding: 20px;
+            box-shadow: -2px 0 5px rgba(0, 0, 0, 0.1);
+            overflow-y: auto;
+            z-index: 2;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        
+        .sidebar input,
+        .sidebar select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+            font-size: 14px;
+        }
+        
+        .sidebar label {
+            font-weight: bold;
+            font-size: 0.9em;
+            color: #333;
+            margin-bottom: 5px;
+            display: block;
+        }
+        
+        .coord-box {
+            background: #e9ecef;
+            padding: 10px;
+            border-radius: 4px;
+            font-family: monospace;
+            text-align: center;
+            font-size: 0.9em;
+            border: 1px solid #ddd;
+        }
+        
+        .btn-action {
+            width: 100%;
+            padding: 12px;
+            background-color: var(--success-color);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-top: 10px;
+            font-weight: bold;
+        }
+        
+        .btn-action:hover {
+            background-color: #218838;
+        }
+        
+        .red-marker {
+            font-size: 24px;
+            text-align: center;
+        }
+        
+        .blue-marker {
+            font-size: 24px;
+            text-align: center;
+        }
+        
+        .btn-voltar {
+            background-color: #6c757d;
+            color: white;
+            padding: 8px 15px;
+            border-radius: 4px;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .btn-voltar:hover {
+            background-color: #5a6268;
+            color: white;
+            text-decoration: none;
+        }
+        
+        .user-display {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 0.9em;
+        }
+        
+        .permission-warning {
+            background: #fff3cd;
+            color: #856404;
+            padding: 10px;
+            border-radius: 4px;
+            border: 1px solid #ffeaa7;
+            text-align: center;
+            margin-top: 10px;
+        }
+        
+        .disabled-form {
+            opacity: 0.6;
+            pointer-events: none;
+        }
+        
+        .address-section {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 6px;
+            border: 1px solid #e9ecef;
+            margin-top: 10px;
+        }
+        
+        .address-section h4 {
+            margin: 0 0 10px 0;
+            color: #495057;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .address-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+        
+        .address-grid.full {
+            grid-template-columns: 1fr;
+        }
+        
+        .geoloading {
+            text-align: center;
+            padding: 10px;
+            color: #6c757d;
+            font-style: italic;
+        }
+        
+        .btn-geolocate {
+            background-color: #17a2b8;
+            color: white;
+            padding: 8px 15px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-top: 5px;
+            width: 100%;
+            font-size: 14px;
+        }
+        
+        .btn-geolocate:hover {
+            background-color: #138496;
+        }
+        
+        .btn-geolocate:disabled {
+            background-color: #6c757d;
+            cursor: not-allowed;
+        }
+        
+        .address-edit-info {
+            font-size: 0.8em;
+            color: #666;
+            margin-top: 5px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .btn-compor {
+            background-color: #6f42c1;
+            color: white;
+            padding: 8px 15px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-top: 10px;
+            width: 100%;
+            font-size: 14px;
+        }
+        
+        .btn-compor:hover {
+            background-color: #5a32a3;
+        }
+        
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        
+        @keyframes slideOut {
+            from { transform: translateX(0); opacity: 1; }
+            to { transform: translateX(100%); opacity: 0; }
+        }
+        
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 12px 20px;
+            border-radius: 8px;
+            color: white;
+            font-weight: bold;
+            z-index: 1000;
+            animation: slideIn 0.3s ease;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        
+        .notification.success { background-color: #28a745; }
+        .notification.error { background-color: #dc3545; }
+        .notification.info { background-color: #17a2b8; }
+    </style>
+</head>
+
+<body>
+    <header>
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <h2 style="margin:0; color: white;">🗺️ Central de Monitoramento</h2>
+            <span id="user-display" class="user-display">Carregando...</span>
+        </div>
+        <a href="/index" class="btn-voltar">← Dashboard</a>
+    </header>
+
+    <div class="main-wrapper">
+        <div id="map"></div>
+
+        <div class="sidebar">
+            <h3>📍 Nova Ocorrência</h3>
+            <p style="font-size: 0.9em; color: #666; margin-bottom: 10px;">
+                Clique no mapa para selecionar o local e preencher automaticamente
+            </p>
+
+            <div class="coord-box">
+                LAT: <span id="displayLat">0.000000</span><br>
+                LON: <span id="displayLon">0.000000</span>
+            </div>
+
+            <form id="formOcorrencia">
+                <label>Tipo da Ocorrência</label>
+                <input type="text" id="tipo" placeholder="Ex: Acidente, Buraco, Bloqueio" required>
+
+                <label>Prioridade</label>
+                <select id="prioridade" required>
+                    <option value="Baixa">🟢 Baixa</option>
+                    <option value="Média">🟡 Média</option>
+                    <option value="Alta">🔴 Alta</option>
+                </select>
+
+                <div class="address-section">
+                    <h4>📍 Endereço (Preenchimento Automático / Editável)</h4>
+                    
+                    <div id="geoloading" class="geoloading" style="display: none;">
+                        🔍 Buscando endereço...
+                    </div>
+                    
+                    <div id="address-fields">
+                        <div class="address-grid">
+                            <div>
+                                <label>Rua</label>
+                                <input type="text" id="rua" placeholder="Digite ou deixe automático">
+                            </div>
+                            <div>
+                                <label>Bairro</label>
+                                <input type="text" id="bairro" placeholder="Digite ou deixe automático">
+                            </div>
+                        </div>
+                        
+                        <div class="address-grid">
+                            <div>
+                                <label>Cidade</label>
+                                <input type="text" id="cidade" placeholder="Digite ou deixe automático">
+                            </div>
+                            <div>
+                                <label>Estado</label>
+                                <input type="text" id="estado" placeholder="Digite ou deixe automático">
+                            </div>
+                        </div>
+                        
+                        <div class="address-grid full">
+                            <div>
+                                <label>CEP</label>
+                                <input type="text" id="cep" placeholder="Digite ou deixe automático">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="address-edit-info">
+                        <span>✏️</span> Você pode editar manualmente os campos acima
+                    </div>
+                    
+                    <div style="margin-top: 10px;">
+                        <label>Endereço Completo</label>
+                        <input type="text" id="endereco" placeholder="Será preenchido automaticamente ou edite abaixo" 
+                               style="font-size: 13px;">
+                        <button type="button" onclick="comporEndereco()" class="btn-compor">
+                            🔗 Compor Endereço a Partir dos Campos
+                        </button>
+                    </div>
+                    
+                    <div style="margin-top: 10px; display: flex; gap: 10px;">
+                        <button type="button" id="btnGeolocate" class="btn-geolocate" disabled>
+                            🗺️ Buscar Endereço Automático
+                        </button>
+                    </div>
+                </div>
+
+                <input type="hidden" id="latitude">
+                <input type="hidden" id="longitude">
+
+                <button id="salvarBtn" type="button" class="btn-action">
+                    ✅ Registrar Ocorrência
+                </button>
+            </form>
+
+            <div id="permission-warning" class="permission-warning" style="display: none;">
+                ⚠️ <strong>Modo de Visualização</strong><br>
+                Você está no modo "spectator" e não pode criar ocorrências.
+            </div>
+
+            <div style="margin-top: 20px; padding-top: 15px; border-top: 1px solid #eee;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <a href="/lista" class="btn" style="text-align: center; display: block;">
+                        📋 Ver Ocorrências
+                    </a>
+                    <a href="/chat" class="btn" style="text-align: center; display: block; background-color: #6f42c1;">
+                        💬 Chat Admin
+                    </a>
+                </div>
+            </div>
+            
+            <div style="font-size: 0.8em; color: #666; text-align: center; margin-top: 20px; padding: 10px; background: #f8f9fa; border-radius: 4px;">
+                <strong>💡 Dica:</strong> Clique em qualquer lugar do mapa para preencher automaticamente o endereço
+            </div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="/static/js/mapa.js"></script>
+</body>
+</html>

@@ -1,0 +1,1295 @@
+<!-- lista.html -->
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Ocorrências - Sistema de Telemetria</title>
+    <link rel="stylesheet" href="/static/css/theme.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.5.0/socket.io.js"></script>
+    <style>
+        .page-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        
+        .table-container {
+            overflow-x: auto;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+            padding: 15px;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #888;
+        }
+        
+        .empty-state-icon {
+            font-size: 48px;
+            margin-bottom: 15px;
+        }
+        
+        .btn-voltar {
+            background-color: #6c757d;
+            color: white;
+            padding: 8px 15px;
+            border-radius: 4px;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .btn-voltar:hover {
+            background-color: #5a6268;
+            color: white;
+            text-decoration: none;
+        }
+        
+        .btn-nova {
+            background-color: var(--success-color);
+            color: white;
+            padding: 8px 15px;
+            border-radius: 4px;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .btn-nova:hover {
+            background-color: #218838;
+            color: white;
+            text-decoration: none;
+        }
+        
+        .user-display {
+            background: #f8f9fa;
+            padding: 10px 15px;
+            border-radius: 6px;
+            border: 1px solid #e9ecef;
+            display: inline-flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 15px;
+        }
+        
+        .role-badge {
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 0.8em;
+            font-weight: bold;
+        }
+        
+        .role-owner {
+            background-color: #dc3545;
+            color: white;
+        }
+        
+        .role-admin {
+            background-color: #ffc107;
+            color: #212529;
+        }
+        
+        .role-spectator {
+            background-color: #17a2b8;
+            color: white;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        th {
+            background-color: #f8f9fa;
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 2px solid #dee2e6;
+            font-weight: 600;
+            color: #495057;
+        }
+        
+        td {
+            padding: 12px 15px;
+            border-bottom: 1px solid #e9ecef;
+            vertical-align: top;
+        }
+        
+        tr:hover {
+            background-color: #f8f9fa;
+        }
+        
+        .address-details {
+            font-size: 0.85em;
+            color: #666;
+        }
+        
+        .address-details strong {
+            color: #333;
+        }
+        
+        .coordinate-info {
+            font-family: monospace;
+            background: #f8f9fa;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.85em;
+        }
+        
+        .actions-cell {
+            white-space: nowrap;
+            display: flex;
+            gap: 5px;
+            flex-wrap: wrap;
+        }
+        
+        .filter-container {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            margin-bottom: 20px;
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        
+        .filter-container select,
+        .filter-container input {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        
+        .stats-container {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .stat-card {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            flex: 1;
+            min-width: 150px;
+            text-align: center;
+            transition: transform 0.2s;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+        
+        .stat-number {
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        
+        .stat-label {
+            font-size: 12px;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .priority-high {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+        
+        .priority-medium {
+            background-color: #fff3cd;
+            color: #856404;
+        }
+        
+        .priority-low {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 12px 20px;
+            border-radius: 8px;
+            color: white;
+            font-weight: bold;
+            z-index: 1000;
+            animation: slideIn 0.3s ease;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        
+        .notification.success {
+            background-color: #28a745;
+        }
+        
+        .notification.error {
+            background-color: #dc3545;
+        }
+        
+        .notification.info {
+            background-color: #17a2b8;
+        }
+        
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        
+        @keyframes slideOut {
+            from { transform: translateX(0); opacity: 1; }
+            to { transform: translateX(100%); opacity: 0; }
+        }
+        
+        /* Estilos para status */
+        .status-badge {
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 0.85em;
+            font-weight: bold;
+            display: inline-block;
+            text-align: center;
+            min-width: 120px;
+        }
+        
+        .status-aberto {
+            background-color: #007bff;
+            color: white;
+        }
+        
+        .status-em_andamento {
+            background-color: #ffc107;
+            color: #212529;
+        }
+        
+        .status-concluido {
+            background-color: #28a745;
+            color: white;
+        }
+        
+        .status-cancelado {
+            background-color: #6c757d;
+            color: white;
+        }
+        
+        /* Modal de edição */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            padding: 20px;
+        }
+        
+        .modal-content {
+            background: white;
+            border-radius: 8px;
+            width: 100%;
+            max-width: 600px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+        }
+        
+        .modal-header {
+            padding: 20px;
+            border-bottom: 1px solid #dee2e6;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .modal-body {
+            padding: 20px;
+        }
+        
+        .modal-footer {
+            padding: 20px;
+            border-top: 1px solid #dee2e6;
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: #495057;
+        }
+        
+        .form-control {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            font-size: 14px;
+            box-sizing: border-box;
+        }
+        
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+        }
+        
+        .btn-close {
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: #6c757d;
+        }
+        
+        .btn-close:hover {
+            color: #343a40;
+        }
+        
+        .status-actions {
+            display: flex;
+            gap: 5px;
+            flex-wrap: wrap;
+            margin-top: 5px;
+        }
+        
+        .btn-status {
+            padding: 4px 8px;
+            border: none;
+            border-radius: 4px;
+            font-size: 0.8em;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .btn-status:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        
+        .btn-status-aberto {
+            background-color: #007bff;
+            color: white;
+        }
+        
+        .btn-status-andamento {
+            background-color: #ffc107;
+            color: #212529;
+        }
+        
+        .btn-status-concluido {
+            background-color: #28a745;
+            color: white;
+        }
+        
+        .btn-status-cancelado {
+            background-color: #6c757d;
+            color: white;
+        }
+        
+        .update-info {
+            font-size: 0.8em;
+            color: #666;
+            margin-top: 5px;
+            font-style: italic;
+        }
+        
+        /* Botões de ação corrigidos */
+        .btn-acao {
+            padding: 6px 12px;
+            font-size: 12px;
+            border-radius: 4px;
+            border: none;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            margin: 2px;
+        }
+        
+        .btn-editar {
+            background-color: #007bff;
+            color: white;
+        }
+        
+        .btn-editar:hover {
+            background-color: #0056b3;
+        }
+        
+        .btn-excluir {
+            background-color: #dc3545;
+            color: white;
+        }
+        
+        .btn-excluir:hover {
+            background-color: #c82333;
+        }
+        
+        .btn-visualizacao {
+            background-color: #6c757d;
+            color: white;
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="page-container">
+        <div class="page-header">
+            <div>
+                <h1 style="margin: 0; display: flex; align-items: center; gap: 10px;">
+                    📋 Ocorrências Registradas
+                    <span id="ws-status" style="font-size: 12px; padding: 4px 8px; background: #e9ecef; border-radius: 12px; display: none;">
+                        🔵 Conectando...
+                    </span>
+                </h1>
+                <p style="margin: 5px 0 0 0; color: #666;">
+                    Sistema de monitoramento e gerenciamento de ocorrências viárias
+                </p>
+            </div>
+            <div style="display: flex; gap: 10px;">
+                <a href="/index" class="btn-voltar">← Dashboard</a>
+                <a href="/mapa" class="btn-nova">➕ Nova Ocorrência</a>
+            </div>
+        </div>
+
+        <div id="user-display" class="user-display" style="display: none;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <span>👤</span>
+                <span id="current-user">Carregando...</span>
+            </div>
+            <div id="current-role" class="role-badge">Carregando...</div>
+        </div>
+
+        <div class="stats-container">
+            <div class="stat-card">
+                <div class="stat-number" id="total-ocorrencias">0</div>
+                <div class="stat-label">Total</div>
+            </div>
+            <div class="stat-card" style="background-color: #e7f1ff;">
+                <div class="stat-number" id="aberto-count">0</div>
+                <div class="stat-label">Abertas</div>
+            </div>
+            <div class="stat-card" style="background-color: #fff3cd;">
+                <div class="stat-number" id="andamento-count">0</div>
+                <div class="stat-label">Em Andamento</div>
+            </div>
+            <div class="stat-card" style="background-color: #d4edda;">
+                <div class="stat-number" id="concluido-count">0</div>
+                <div class="stat-label">Concluídas</div>
+            </div>
+            <div class="stat-card" style="background-color: #e2e3e5;">
+                <div class="stat-number" id="cancelado-count">0</div>
+                <div class="stat-label">Canceladas</div>
+            </div>
+        </div>
+
+        <div class="filter-container">
+            <div>
+                <label for="filter-priority" style="margin-right: 8px;">Prioridade:</label>
+                <select id="filter-priority" onchange="filtrarTabela()">
+                    <option value="all">Todas</option>
+                    <option value="Alta">Alta</option>
+                    <option value="Média">Média</option>
+                    <option value="Baixa">Baixa</option>
+                </select>
+            </div>
+            <div>
+                <label for="filter-status" style="margin-right: 8px;">Status:</label>
+                <select id="filter-status" onchange="filtrarTabela()">
+                    <option value="all">Todos</option>
+                    <option value="aberto">Aberto</option>
+                    <option value="em_andamento">Em Andamento</option>
+                    <option value="concluido">Concluído</option>
+                    <option value="cancelado">Cancelado</option>
+                </select>
+            </div>
+            <div>
+                <label for="filter-search" style="margin-right: 8px;">Buscar:</label>
+                <input type="text" id="filter-search" placeholder="Tipo ou endereço..." onkeyup="filtrarTabela()">
+            </div>
+            <div>
+                <label for="filter-date" style="margin-right: 8px;">Data:</label>
+                <input type="date" id="filter-date" onchange="filtrarTabela()">
+            </div>
+            <div style="margin-left: auto; display: flex; gap: 10px;">
+                <button onclick="window.location.reload()" class="btn" style="padding: 8px 15px;">
+                🔄 Atualizar
+                </button>
+                <button onclick="limparFiltros()" class="btn" style="padding: 8px 15px; background-color: #6c757d;">
+                    🧹 Limpar Filtros
+                </button>
+            </div>
+        </div>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Status</th>
+                        <th>Data/Hora</th>
+                        <th>Tipo</th>
+                        <th>Prioridade</th>
+                        <th>Localização</th>
+                        <th>Endereço</th>
+                        <th>Coordenadas</th>
+                        <th>Criado por</th>
+                        <th>Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="corpo">
+                    <tr id="loading-row">
+                        <td colspan="10" class="loading">
+                            <div style="font-size: 36px; margin-bottom: 10px;">⏳</div>
+                            Carregando ocorrências...
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        
+        <div id="empty-state" class="empty-state" style="display: none;">
+            <div class="empty-state-icon">📭</div>
+            <h3>Nenhuma ocorrência registrada</h3>
+            <p>Clique em "Nova Ocorrência" para começar a registrar</p>
+        </div>
+    </div>
+
+    <!-- Modal de Edição -->
+    <div id="editModal" class="modal-overlay" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 style="margin: 0;">✏️ Editar Ocorrência</h3>
+                <button class="btn-close" onclick="fecharModal()">×</button>
+            </div>
+            <div class="modal-body">
+                <form id="editForm">
+                    <input type="hidden" id="editId">
+                    
+                    <div class="form-group">
+                        <label for="editTipo">Tipo da Ocorrência:</label>
+                        <input type="text" id="editTipo" class="form-control" required>
+                    </div>
+                    
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="editPrioridade">Prioridade:</label>
+                            <select id="editPrioridade" class="form-control" required>
+                                <option value="Baixa">🟢 Baixa</option>
+                                <option value="Média">🟡 Média</option>
+                                <option value="Alta">🔴 Alta</option>
+                            </select>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="editStatus">Status:</label>
+                            <select id="editStatus" class="form-control" required>
+                                <option value="aberto">🔵 Aberto</option>
+                                <option value="em_andamento">🟡 Em Andamento</option>
+                                <option value="concluido">🟢 Concluído</option>
+                                <option value="cancelado">🔴 Cancelado</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="editEndereco">Endereço Completo:</label>
+                        <input type="text" id="editEndereco" class="form-control">
+                    </div>
+                    
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="editRua">Rua:</label>
+                            <input type="text" id="editRua" class="form-control">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="editBairro">Bairro:</label>
+                            <input type="text" id="editBairro" class="form-control">
+                        </div>
+                    </div>
+                    
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="editCidade">Cidade:</label>
+                            <input type="text" id="editCidade" class="form-control" required>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="editEstado">Estado:</label>
+                            <input type="text" id="editEstado" class="form-control" required>
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="editCep">CEP:</label>
+                        <input type="text" id="editCep" class="form-control">
+                    </div>
+                    
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="editLat">Latitude:</label>
+                            <input type="text" id="editLat" class="form-control" readonly>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="editLon">Longitude:</label>
+                            <input type="text" id="editLon" class="form-control" readonly>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn" onclick="fecharModal()" style="background-color: #6c757d;">
+                    Cancelar
+                </button>
+                <button type="button" class="btn btn-success" onclick="salvarEdicao()">
+                    💾 Salvar Alterações
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let socket;
+        let userRole = 'spectator';
+        let userName = '';
+        let todasOcorrencias = [];
+        let ocorrenciaEditando = null;
+
+        // Função para mostrar notificação
+        function mostrarNotificacao(mensagem, tipo = 'info') {
+            const notificacoesAntigas = document.querySelectorAll('.notification');
+            notificacoesAntigas.forEach(n => n.remove());
+            
+            const notification = document.createElement('div');
+            notification.className = `notification ${tipo}`;
+            notification.textContent = mensagem;
+            notification.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                padding: 12px 20px;
+                border-radius: 8px;
+                color: white;
+                font-weight: bold;
+                z-index: 1000;
+                animation: slideIn 0.3s ease;
+                box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+                background-color: ${tipo === 'success' ? '#28a745' : tipo === 'error' ? '#dc3545' : '#17a2b8'};
+            `;
+            
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.style.animation = 'slideOut 0.3s ease';
+                setTimeout(() => {
+                    if (notification.parentNode) {
+                        notification.parentNode.removeChild(notification);
+                    }
+                }, 300);
+            }, 5000);
+        }
+
+        // Conectar ao WebSocket
+        function conectarWebSocket() {
+            socket = io();
+            
+            socket.on('connect', function() {
+                document.getElementById('ws-status').style.display = 'inline-block';
+                document.getElementById('ws-status').innerHTML = '🟢 Conectado';
+                document.getElementById('ws-status').style.background = 'rgba(40, 167, 69, 0.3)';
+            });
+            
+            socket.on('disconnect', function() {
+                document.getElementById('ws-status').innerHTML = '🔴 Desconectado';
+                document.getElementById('ws-status').style.background = 'rgba(220, 53, 69, 0.3)';
+            });
+            
+            socket.on('connect_error', function(error) {
+                document.getElementById('ws-status').innerHTML = '⚠️ Erro de Conexão';
+                document.getElementById('ws-status').style.background = 'rgba(255, 193, 7, 0.3)';
+            });
+            
+            socket.on('nova_ocorrencia', function(data) {
+                mostrarNotificacao(`Nova ocorrência #${data.id} criada por ${data.criado_por}`, 'info');
+                carregar();
+            });
+            
+            socket.on('ocorrencia_atualizada', function(data) {
+                mostrarNotificacao(`Ocorrência #${data.id} atualizada`, 'info');
+                carregar();
+            });
+            
+            socket.on('status_atualizado', function(data) {
+                mostrarNotificacao(`Status da ocorrência #${data.id} atualizado para ${getStatusTexto(data.status)}`, 'info');
+                carregar();
+            });
+            
+            socket.on('ocorrencia_excluida', function(data) {
+                mostrarNotificacao(`Ocorrência #${data.id} excluída`, 'info');
+                carregar();
+            });
+        }
+
+        function carregarUsuario() {
+            return fetch('/user_info', { credentials: 'include' })
+                .then(res => {
+                    if (res.status === 401) {
+                        window.location.href = '/login';
+                        return;
+                    }
+                    return res.json();
+                })
+                .then(data => {
+                    if (data.role) {
+                        userRole = data.role;
+                        userName = data.name || data.username;
+                        
+                        const userDisplay = document.getElementById('user-display');
+                        const currentUser = document.getElementById('current-user');
+                        const currentRole = document.getElementById('current-role');
+                        
+                        userDisplay.style.display = 'flex';
+                        currentUser.textContent = userName;
+                        currentRole.textContent = userRole;
+                        
+                        currentRole.className = 'role-badge';
+                        if (userRole === 'owner') {
+                            currentRole.classList.add('role-owner');
+                        } else if (userRole === 'admin') {
+                            currentRole.classList.add('role-admin');
+                        } else {
+                            currentRole.classList.add('role-spectator');
+                        }
+                        
+                        conectarWebSocket();
+                    }
+                })
+                .catch(error => {
+                    console.error('Erro ao carregar usuário:', error);
+                });
+        }
+
+        function carregar() {
+            const loadingRow = document.getElementById('loading-row');
+            const emptyState = document.getElementById('empty-state');
+
+            fetch('/ocorrencias', {
+                    credentials: 'include'
+                })
+                .then(res => {
+                    if (res.status === 401) {
+                        window.location.href = '/login';
+                        return;
+                    }
+                    return res.json();
+                })
+                .then(d => {
+                    loadingRow.style.display = 'none';
+                    emptyState.style.display = 'none';
+
+                    const corpo = document.getElementById("corpo");
+                    corpo.innerHTML = "";
+
+                    if (!d || d.error || d.length === 0) {
+                        emptyState.style.display = 'block';
+                        atualizarEstatisticas([]);
+                        return;
+                    }
+
+                    todasOcorrencias = d;
+                    atualizarEstatisticas(d);
+                    renderizarOcorrencias(d);
+                    filtrarTabela();
+                })
+                .catch(error => {
+                    loadingRow.innerHTML = `
+                    <td colspan="10" style="color: #dc3545; text-align: center;">
+                        <div style="font-size: 36px; margin-bottom: 10px;">❌</div>
+                        Erro ao carregar: ${error.message}<br>
+                        <button onclick="carregar()" class="btn" style="margin-top: 10px;">
+                            🔄 Tentar novamente
+                        </button>
+                    </td>
+                `;
+                });
+        }
+
+        function atualizarEstatisticas(ocorrencias) {
+            document.getElementById('total-ocorrencias').textContent = ocorrencias.length;
+            
+            const aberto = ocorrencias.filter(o => o.status === 'aberto').length;
+            const andamento = ocorrencias.filter(o => o.status === 'em_andamento').length;
+            const concluido = ocorrencias.filter(o => o.status === 'concluido').length;
+            const cancelado = ocorrencias.filter(o => o.status === 'cancelado').length;
+            
+            document.getElementById('aberto-count').textContent = aberto;
+            document.getElementById('andamento-count').textContent = andamento;
+            document.getElementById('concluido-count').textContent = concluido;
+            document.getElementById('cancelado-count').textContent = cancelado;
+        }
+
+        function getStatusTexto(status) {
+            switch(status) {
+                case 'aberto': return 'Aberto';
+                case 'em_andamento': return 'Em Andamento';
+                case 'concluido': return 'Concluído';
+                case 'cancelado': return 'Cancelado';
+                default: return status;
+            }
+        }
+
+        function getStatusEmoji(status) {
+            switch(status) {
+                case 'aberto': return '🔵';
+                case 'em_andamento': return '🟡';
+                case 'concluido': return '🟢';
+                case 'cancelado': return '🔴';
+                default: return '⚪';
+            }
+        }
+
+        function getStatusClass(status) {
+            return `status-${status}`;
+        }
+
+        function renderizarOcorrencias(ocorrencias) {
+            const corpo = document.getElementById("corpo");
+            corpo.innerHTML = "";
+
+            ocorrencias.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+
+            ocorrencias.forEach(o => {
+                const tr = document.createElement("tr");
+                tr.className = `row-${o.id}`;
+
+                let prioridadeClass = '';
+                let prioridadeEmoji = '';
+                switch (o.prioridade) {
+                    case 'Alta':
+                        prioridadeClass = 'priority-high';
+                        prioridadeEmoji = '🔴';
+                        break;
+                    case 'Média':
+                        prioridadeClass = 'priority-medium';
+                        prioridadeEmoji = '🟡';
+                        break;
+                    case 'Baixa':
+                        prioridadeClass = 'priority-low';
+                        prioridadeEmoji = '🟢';
+                        break;
+                }
+
+                // Construir ações baseadas no cargo
+                let acoesHTML = '';
+                if (userRole === 'owner') {
+                    acoesHTML = `
+                        <div class="actions-cell">
+                            <button class="btn-acao btn-editar" onclick="abrirEdicao(${o.id})" title="Editar">
+                                ✏️ Editar
+                            </button>
+                            <button class="btn-acao btn-excluir" onclick="excluir(${o.id})" title="Excluir">
+                                🗑️ Excluir
+                            </button>
+                            <div class="status-actions">
+                                <button class="btn-status btn-status-aberto" onclick="atualizarStatus(${o.id}, 'aberto')" title="Marcar como Aberto">
+                                    🔵
+                                </button>
+                                <button class="btn-status btn-status-andamento" onclick="atualizarStatus(${o.id}, 'em_andamento')" title="Marcar como Em Andamento">
+                                    🟡
+                                </button>
+                                <button class="btn-status btn-status-concluido" onclick="atualizarStatus(${o.id}, 'concluido')" title="Marcar como Concluído">
+                                    🟢
+                                </button>
+                                <button class="btn-status btn-status-cancelado" onclick="atualizarStatus(${o.id}, 'cancelado')" title="Cancelar">
+                                    🔴
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                } else if (userRole === 'admin') {
+                    acoesHTML = `
+                        <div class="actions-cell">
+                            <button class="btn-acao btn-editar" onclick="abrirEdicao(${o.id})" title="Editar">
+                                ✏️ Editar
+                            </button>
+                            <div class="status-actions">
+                                <button class="btn-status btn-status-aberto" onclick="atualizarStatus(${o.id}, 'aberto')" title="Marcar como Aberto">
+                                    🔵
+                                </button>
+                                <button class="btn-status btn-status-andamento" onclick="atualizarStatus(${o.id}, 'em_andamento')" title="Marcar como Em Andamento">
+                                    🟡
+                                </button>
+                                <button class="btn-status btn-status-concluido" onclick="atualizarStatus(${o.id}, 'concluido')" title="Marcar como Concluído">
+                                    🟢
+                                </button>
+                                <button class="btn-status btn-status-cancelado" onclick="atualizarStatus(${o.id}, 'cancelado')" title="Cancelar">
+                                    🔴
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    acoesHTML = `
+                        <div class="actions-cell">
+                            <span class="btn-acao btn-visualizacao" title="Apenas Visualização">
+                                👀 Apenas Visualização
+                            </span>
+                        </div>
+                    `;
+                }
+
+                // Construir detalhes do endereço
+                const enderecoDetalhes = [];
+                if (o.rua) enderecoDetalhes.push(`<strong>Rua:</strong> ${o.rua}`);
+                if (o.bairro) enderecoDetalhes.push(`<strong>Bairro:</strong> ${o.bairro}`);
+                if (o.cidade) enderecoDetalhes.push(`<strong>Cidade:</strong> ${o.cidade}`);
+                if (o.estado) enderecoDetalhes.push(`<strong>Estado:</strong> ${o.estado}`);
+                if (o.cep) enderecoDetalhes.push(`<strong>CEP:</strong> ${o.cep}`);
+
+                // Formatar data de criação
+                const createdDate = new Date(o.created_at);
+                const dataFormatada = createdDate.toLocaleDateString('pt-BR');
+                const horaFormatada = createdDate.toLocaleTimeString('pt-BR');
+
+                // Informações de atualização
+                let updateInfo = '';
+                if (o.atualizado_por) {
+                    const updateDate = new Date(o.atualizado_em);
+                    const updateDataFormatada = updateDate.toLocaleDateString('pt-BR');
+                    const updateHoraFormatada = updateDate.toLocaleTimeString('pt-BR');
+                    updateInfo = `<div class="update-info">Atualizado por: ${o.atualizado_por} em ${updateDataFormatada} ${updateHoraFormatada}</div>`;
+                }
+
+                tr.innerHTML = `
+                    <td><strong>#${o.id}</strong></td>
+                    <td>
+                        <span class="status-badge ${getStatusClass(o.status)}">
+                            ${getStatusEmoji(o.status)} ${getStatusTexto(o.status)}
+                        </span>
+                        ${updateInfo}
+                    </td>
+                    <td>
+                        <div style="font-weight: bold;">${o.data}</div>
+                        <div style="color: #666; font-size: 0.85em;">${o.hora}</div>
+                        <div style="color: #999; font-size: 0.75em; margin-top: 2px;">
+                            Registrado em: ${dataFormatada} ${horaFormatada}
+                        </div>
+                    </td>
+                    <td>
+                        <div style="font-weight: bold;">${o.tipo}</div>
+                    </td>
+                    <td>
+                        <span class="${prioridadeClass}" style="padding: 4px 10px; border-radius: 4px; display: inline-block; font-weight: bold;">
+                            ${prioridadeEmoji} ${o.prioridade}
+                        </span>
+                    </td>
+                    <td style="max-width: 200px;">
+                        <div class="address-details">
+                            ${enderecoDetalhes.join('<br>') || '<em>Sem detalhes de endereço</em>'}
+                        </div>
+                    </td>
+                    <td style="max-width: 250px;">
+                        <div style="font-size: 0.9em; color: #333;">
+                            ${o.endereco || 'Endereço não disponível'}
+                        </div>
+                    </td>
+                    <td>
+                        <div class="coordinate-info">
+                            ${o.lat.toFixed(6)}, ${o.lon.toFixed(6)}
+                        </div>
+                    </td>
+                    <td>
+                        <div style="font-weight: bold;">${o.criado_por || 'Sistema'}</div>
+                        <div style="font-size: 0.85em; color: #666;">
+                            ${o.criado_role || 'N/A'}
+                        </div>
+                    </td>
+                    <td>
+                        ${acoesHTML}
+                    </td>
+                `;
+                corpo.appendChild(tr);
+            });
+        }
+
+        function filtrarTabela() {
+            const prioridadeFiltro = document.getElementById('filter-priority').value;
+            const statusFiltro = document.getElementById('filter-status').value;
+            const buscaFiltro = document.getElementById('filter-search').value.toLowerCase();
+            const dataFiltro = document.getElementById('filter-date').value;
+            
+            let filtradas = todasOcorrencias;
+            
+            if (prioridadeFiltro !== 'all') {
+                filtradas = filtradas.filter(o => o.prioridade === prioridadeFiltro);
+            }
+            
+            if (statusFiltro !== 'all') {
+                filtradas = filtradas.filter(o => o.status === statusFiltro);
+            }
+            
+            if (buscaFiltro) {
+                filtradas = filtradas.filter(o => 
+                    o.tipo.toLowerCase().includes(buscaFiltro) ||
+                    (o.endereco && o.endereco.toLowerCase().includes(buscaFiltro)) ||
+                    (o.rua && o.rua.toLowerCase().includes(buscaFiltro)) ||
+                    (o.cidade && o.cidade.toLowerCase().includes(buscaFiltro)) ||
+                    (o.bairro && o.bairro.toLowerCase().includes(buscaFiltro))
+                );
+            }
+            
+            if (dataFiltro) {
+                filtradas = filtradas.filter(o => o.data === dataFiltro);
+            }
+            
+            renderizarOcorrencias(filtradas);
+            atualizarEstatisticas(filtradas);
+        }
+
+        function limparFiltros() {
+            document.getElementById('filter-priority').value = 'all';
+            document.getElementById('filter-status').value = 'all';
+            document.getElementById('filter-search').value = '';
+            document.getElementById('filter-date').value = '';
+            filtrarTabela();
+            mostrarNotificacao('Filtros limpos!', 'info');
+        }
+
+        // Funções de edição
+        async function abrirEdicao(id) {
+            try {
+                const response = await fetch(`/ocorrencias/${id}`, {
+                    credentials: 'include'
+                });
+                
+                if (response.status === 401) {
+                    window.location.href = '/login';
+                    return;
+                }
+                
+                const data = await response.json();
+                
+                if (data.error) {
+                    mostrarNotificacao('Erro: ' + data.error, 'error');
+                    return;
+                }
+                
+                ocorrenciaEditando = data;
+                
+                document.getElementById('editId').value = data.id;
+                document.getElementById('editTipo').value = data.tipo;
+                document.getElementById('editPrioridade').value = data.prioridade;
+                document.getElementById('editStatus').value = data.status;
+                document.getElementById('editEndereco').value = data.endereco || '';
+                document.getElementById('editRua').value = data.rua || '';
+                document.getElementById('editBairro').value = data.bairro || '';
+                document.getElementById('editCidade').value = data.cidade || '';
+                document.getElementById('editEstado').value = data.estado || '';
+                document.getElementById('editCep').value = data.cep || '';
+                document.getElementById('editLat').value = data.lat;
+                document.getElementById('editLon').value = data.lon;
+                
+                document.getElementById('editModal').style.display = 'flex';
+                
+            } catch (error) {
+                console.error('Erro ao carregar ocorrência:', error);
+                mostrarNotificacao('Erro ao carregar ocorrência para edição', 'error');
+            }
+        }
+
+        function fecharModal() {
+            document.getElementById('editModal').style.display = 'none';
+            ocorrenciaEditando = null;
+        }
+
+        async function salvarEdicao() {
+            const id = document.getElementById('editId').value;
+            
+            if (!id) {
+                mostrarNotificacao('ID da ocorrência não encontrado', 'error');
+                return;
+            }
+            
+            const dados = {
+                id: id,
+                tipo: document.getElementById('editTipo').value.trim(),
+                prioridade: document.getElementById('editPrioridade').value,
+                status: document.getElementById('editStatus').value,
+                endereco: document.getElementById('editEndereco').value.trim(),
+                rua: document.getElementById('editRua').value.trim(),
+                bairro: document.getElementById('editBairro').value.trim(),
+                cidade: document.getElementById('editCidade').value.trim(),
+                estado: document.getElementById('editEstado').value.trim(),
+                cep: document.getElementById('editCep').value.trim()
+            };
+            
+            if (!dados.tipo || !dados.cidade || !dados.estado) {
+                mostrarNotificacao('Por favor, preencha todos os campos obrigatórios', 'error');
+                return;
+            }
+            
+            try {
+                const response = await fetch('/editar_ocorrencia', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    credentials: 'include',
+                    body: JSON.stringify(dados)
+                });
+                
+                const data = await response.json();
+                
+                if (response.status === 403) {
+                    mostrarNotificacao('Permissão negada: ' + (data.error || 'Apenas admin/owner podem editar'), 'error');
+                    return;
+                }
+                
+                if (response.status === 401) {
+                    window.location.href = '/login';
+                    return;
+                }
+                
+                if (data.ok) {
+                    mostrarNotificacao('Ocorrência atualizada com sucesso!', 'success');
+                    fecharModal();
+                    carregar();
+                } else {
+                    mostrarNotificacao('Erro: ' + (data.error || 'Tente novamente'), 'error');
+                }
+                
+            } catch (error) {
+                console.error('Erro ao salvar edição:', error);
+                mostrarNotificacao('Erro de conexão: ' + error.message, 'error');
+            }
+        }
+
+        async function atualizarStatus(id, status) {
+            if (!confirm(`Deseja realmente alterar o status da ocorrência #${id} para ${getStatusTexto(status)}?`)) {
+                return;
+            }
+            
+            try {
+                const response = await fetch('/atualizar_status', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    credentials: 'include',
+                    body: JSON.stringify({
+                        id: id,
+                        status: status
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (response.status === 403) {
+                    mostrarNotificacao('Permissão negada: ' + (data.error || 'Apenas admin/owner podem atualizar status'), 'error');
+                    return;
+                }
+                
+                if (response.status === 401) {
+                    window.location.href = '/login';
+                    return;
+                }
+                
+                if (data.ok) {
+                    mostrarNotificacao(`Status da ocorrência #${id} alterado para ${getStatusTexto(status)}`, 'success');
+                    carregar();
+                } else {
+                    mostrarNotificacao('Erro: ' + (data.error || 'Tente novamente'), 'error');
+                }
+                
+            } catch (error) {
+                console.error('Erro ao atualizar status:', error);
+                mostrarNotificacao('Erro de conexão: ' + error.message, 'error');
+            }
+        }
+
+        function excluir(id) {
+            if (!confirm(`Tem certeza que deseja excluir a ocorrência #${id}?\nEsta ação não pode ser desfeita.`)) return;
+
+            fetch('/excluir_ocorrencia', {
+                    method: "POST",
+                    credentials: 'include',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        id: id
+                    })
+                })
+                .then(res => {
+                    if (res.status === 403) {
+                        return res.json().then(data => {
+                            mostrarNotificacao('Permissão negada: ' + (data.error || 'Apenas owner pode excluir'), 'error');
+                            return null;
+                        });
+                    }
+                    if (res.status === 401) {
+                        window.location.href = '/login';
+                        return null;
+                    }
+                    return res.json();
+                })
+                .then(data => {
+                    if (data && data.ok) {
+                        mostrarNotificacao('✅ Ocorrência excluída com sucesso!', 'success');
+                    } else if (data) {
+                        mostrarNotificacao('❌ Erro: ' + (data.error || 'Tente novamente'), 'error');
+                    }
+                })
+                .catch(error => {
+                    mostrarNotificacao('❌ Erro de conexão: ' + error.message, 'error');
+                });
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            carregarUsuario().then(carregar);
+        });
+    </script>
+</body>
+
+</html>
